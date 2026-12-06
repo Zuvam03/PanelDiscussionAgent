@@ -23,6 +23,14 @@ turn_taking:
   silence_event_after_ticks: 3
   chime_in_chance: 0.2
 
+floor_control:
+  turn_time_limit: 90
+  mic_mode: push_to_talk
+  hand_raise_enabled: true
+  allow_hard_interrupt: true
+  yield_redistributes: true
+  transition_buffer_ms: 400
+
 moves:
   - open
   - new_point

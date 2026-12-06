@@ -23,6 +23,14 @@ turn_taking:
   silence_event_after_ticks: 3
   chime_in_chance: 0.5
 
+floor_control:
+  turn_time_limit: 45
+  mic_mode: push_to_talk
+  hand_raise_enabled: true
+  allow_hard_interrupt: true
+  yield_redistributes: true
+  transition_buffer_ms: 300       # faster pacing for TV format
+
 moves:
   - open
   - new_point

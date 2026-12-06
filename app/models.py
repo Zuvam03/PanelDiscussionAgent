@@ -59,6 +59,10 @@ class EventType(str, Enum):
     AUDIENCE_APPEAL = "audience_appeal"
     VOTE_SHIFT = "vote_shift"
     JUDGE_SCORE = "judge_score"
+    HAND_RAISED = "hand_raised"
+    HAND_LOWERED = "hand_lowered"
+    TURN_YIELDED = "turn_yielded"
+    TURN_TIMED_OUT = "turn_timed_out"
 
 
 class Persona(BaseModel):
@@ -99,6 +103,12 @@ class SessionStatus(str, Enum):
     LIVE = "live"
     WRAPPING = "wrapping"
     ENDED = "ended"
+
+
+class HandRaise(BaseModel):
+    speaker: str
+    raised_at: float = Field(default_factory=time.time)
+    priority: str = "normal"  # "normal" or "poi" (point of information)
 
 
 class NationAssignment(BaseModel):
@@ -153,6 +163,9 @@ class Session(BaseModel):
     student_nation: Optional[str] = None
     student_role: Optional[str] = None
     student_side: Optional[str] = None
+
+    hand_raise_queue: list[HandRaise] = Field(default_factory=list)
+    floor_holder: Optional[str] = None  # "student", persona name, or None
 
     def elapsed(self) -> float:
         if self.started_at is None:

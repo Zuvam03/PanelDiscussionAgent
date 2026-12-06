@@ -60,6 +60,15 @@ class RoleConfig(BaseModel):
     duty: str = ""
 
 
+class FloorControlConfig(BaseModel):
+    turn_time_limit: int = 60
+    mic_mode: str = "push_to_talk"
+    hand_raise_enabled: bool = True
+    allow_hard_interrupt: bool = True
+    yield_redistributes: bool = True
+    transition_buffer_ms: int = 400
+
+
 class VoteMechanics(BaseModel):
     influence_tracking: bool = False
     audience_size: int = 100
@@ -81,6 +90,7 @@ class ModeConfig(BaseModel):
     roles: Optional[dict[str, list[RoleConfig]]] = None
     scoring: Optional[ScoringConfig] = None
     vote_mechanics: Optional[VoteMechanics] = None
+    floor_control: FloorControlConfig = FloorControlConfig()
 
 
 @lru_cache

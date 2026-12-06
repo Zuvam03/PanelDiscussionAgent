@@ -33,4 +33,21 @@ export const api = {
   submitJudgeScores: (id, data) =>
     request(`/sessions/${id}/judge`, { method: 'POST', body: JSON.stringify(data) }),
   getVoiceConfig: () => request('/voice/config'),
+  raiseHand: (id, priority = 'normal') =>
+    request(`/sessions/${id}/raise-hand`, {
+      method: 'POST',
+      body: JSON.stringify({ priority }),
+    }),
+  lowerHand: (id) =>
+    request(`/sessions/${id}/lower-hand`, { method: 'POST' }),
+  yieldFloor: (id, reason = 'manual') =>
+    request(`/sessions/${id}/yield`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  setFloor: (id, holder) =>
+    request(`/sessions/${id}/floor`, {
+      method: 'POST',
+      body: JSON.stringify({ holder }),
+    }),
 };

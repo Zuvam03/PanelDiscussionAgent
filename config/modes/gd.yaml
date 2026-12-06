@@ -22,6 +22,14 @@ turn_taking:
   silence_event_after_ticks: 3   # ~24s of student silence logs STUDENT_SILENCE
   chime_in_chance: 0.0           # disabled — strict round-robin, no chime-ins
 
+floor_control:
+  turn_time_limit: 60            # seconds per speaking turn
+  mic_mode: push_to_talk         # push_to_talk or always_on
+  hand_raise_enabled: true
+  allow_hard_interrupt: true
+  yield_redistributes: true
+  transition_buffer_ms: 400
+
 # Moves an agent may declare for a turn; weights shape the mock provider and
 # nudge real providers via the prompt.
 moves:

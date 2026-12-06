@@ -24,6 +24,14 @@ turn_taking:
   silence_event_after_ticks: 3
   chime_in_chance: 0.3
 
+floor_control:
+  turn_time_limit: 120
+  mic_mode: push_to_talk
+  hand_raise_enabled: true
+  allow_hard_interrupt: false     # MUN is formal — no hard interrupts
+  yield_redistributes: true
+  transition_buffer_ms: 500
+
 moves:
   - open
   - new_point

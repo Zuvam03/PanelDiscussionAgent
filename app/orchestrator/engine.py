@@ -15,7 +15,7 @@ import re
 import time
 
 from ..config import ModeConfig, load_personas
-from ..models import Event, EventType, Move, Persona, Session, SessionStatus, Turn
+from ..models import Event, EventType, HandRaise, Move, Persona, Session, SessionStatus, Turn
 from ..providers.base import AgentReply, LLMProvider
 
 STUDENT = "student"
@@ -73,15 +73,52 @@ class Orchestrator:
     def _has_quota(self, session: Session, speaker: str) -> bool:
         return self._words_used(session, speaker) < session.word_quota
 
+    # --------------------------------------------------------- floor control
+
+    def on_hand_raise(self, session: Session, speaker: str = STUDENT, priority: str = "normal") -> None:
+        if any(h.speaker == speaker for h in session.hand_raise_queue):
+            return
+        hr = HandRaise(speaker=speaker, priority=priority)
+        session.hand_raise_queue.append(hr)
+        session.events.append(Event(
+            type=EventType.HAND_RAISED, actor=speaker,
+            detail=f"priority={priority}"))
+
+    def on_hand_lower(self, session: Session, speaker: str = STUDENT) -> None:
+        before = len(session.hand_raise_queue)
+        session.hand_raise_queue = [h for h in session.hand_raise_queue if h.speaker != speaker]
+        if len(session.hand_raise_queue) < before:
+            session.events.append(Event(
+                type=EventType.HAND_LOWERED, actor=speaker))
+
+    def on_yield(self, session: Session, speaker: str = STUDENT) -> None:
+        if session.floor_holder == speaker:
+            session.floor_holder = None
+        session.events.append(Event(
+            type=EventType.TURN_YIELDED, actor=speaker,
+            detail="yielded the floor"))
+
+    def on_timeout(self, session: Session, speaker: str = STUDENT) -> None:
+        if session.floor_holder == speaker:
+            session.floor_holder = None
+        session.events.append(Event(
+            type=EventType.TURN_TIMED_OUT, actor=speaker,
+            detail="turn time expired"))
+
+    def grant_floor(self, session: Session, speaker: str) -> None:
+        session.floor_holder = speaker
+        session.hand_raise_queue = [h for h in session.hand_raise_queue if h.speaker != speaker]
+
     # ------------------------------------------------------- student message
 
     async def on_student_message(self, session: Session, text: str) -> list[Turn]:
         session.silence_ticks = 0
+        session.floor_holder = STUDENT
         turn = Turn(seq=session.next_seq(), speaker=STUDENT, text=text)
         session.turns.append(turn)
         self._log_student_events(session, turn)
         new_turns = [turn]
-        # Round-robin: exactly one agent responds per student message
+        session.floor_holder = None
         speaker = self._next_round_robin_speaker(session)
         if speaker and self._has_quota(session, speaker.name):
             agent_turn = await self._generate_agent_turn(session, speaker)
@@ -125,6 +162,10 @@ class Orchestrator:
     async def on_tick(self, session: Session) -> list[Turn]:
         if session.status not in (SessionStatus.LIVE, SessionStatus.WRAPPING):
             return []
+        # If student holds the floor, don't generate agent turns
+        if session.floor_holder == STUDENT:
+            self._check_time(session)
+            return []
         session.silence_ticks += 1
         tt = self.mode.turn_taking
         if session.silence_ticks == tt.silence_event_after_ticks:
@@ -132,8 +173,6 @@ class Orchestrator:
                 type=EventType.STUDENT_SILENCE, actor=STUDENT,
                 detail=f"~{session.silence_ticks * tt.silence_tick_seconds}s without speaking"))
         new_turns: list[Turn] = []
-        # Round-robin: one agent speaks per tick, cycling in order.
-        # Skip every other tick to leave breathing room for the student.
         if session.silence_ticks >= 2 and session.silence_ticks % 2 == 0:
             speaker = self._next_round_robin_speaker(session)
             if speaker and self._has_quota(session, speaker.name):

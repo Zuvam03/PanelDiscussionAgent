@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from .analysis.report import generate_report
 from .config import load_mode, load_all_modes, load_personas
 from .models import (
+    HandRaise,
     JudgeScore,
     NationAssignment,
     RoleAssignment,
@@ -90,6 +91,15 @@ class CreateSessionRequest(BaseModel):
 
 class MessageRequest(BaseModel):
     text: str
+
+class HandRaiseRequest(BaseModel):
+    priority: str = "normal"
+
+class YieldRequest(BaseModel):
+    reason: str = "manual"  # "manual", "timeout", "done"
+
+class FloorRequest(BaseModel):
+    holder: Optional[str] = None  # "student" or None to release
 
 class JudgeScoreRequest(BaseModel):
     judge_id: str
@@ -216,6 +226,8 @@ async def post_message(session_id: str, req: MessageRequest):
         "new_turns": [t.model_dump() for t in new_turns],
         "status": session.status.value,
         "quota": _quota_info(session),
+        "floor_holder": session.floor_holder,
+        "hand_queue": [h.model_dump() for h in session.hand_raise_queue],
     }
 
 
@@ -230,6 +242,8 @@ async def tick(session_id: str):
         "new_turns": [t.model_dump() for t in new_turns],
         "status": session.status.value,
         "quota": _quota_info(session),
+        "floor_holder": session.floor_holder,
+        "hand_queue": [h.model_dump() for h in session.hand_raise_queue],
     }
 
 
@@ -240,6 +254,44 @@ async def end_session(session_id: str):
     repo.save(session)
     _live.pop(session_id, None)
     return {"status": session.status.value}
+
+
+@app.post("/api/sessions/{session_id}/raise-hand")
+def raise_hand(session_id: str, req: HandRaiseRequest):
+    session, orch = _get_live(session_id)
+    orch.on_hand_raise(session, "student", req.priority)
+    repo.save(session)
+    return {"queue": [h.model_dump() for h in session.hand_raise_queue]}
+
+
+@app.post("/api/sessions/{session_id}/lower-hand")
+def lower_hand(session_id: str):
+    session, orch = _get_live(session_id)
+    orch.on_hand_lower(session, "student")
+    repo.save(session)
+    return {"queue": [h.model_dump() for h in session.hand_raise_queue]}
+
+
+@app.post("/api/sessions/{session_id}/yield")
+def yield_floor(session_id: str, req: YieldRequest):
+    session, orch = _get_live(session_id)
+    if req.reason == "timeout":
+        orch.on_timeout(session, "student")
+    else:
+        orch.on_yield(session, "student")
+    repo.save(session)
+    return {"floor_holder": session.floor_holder}
+
+
+@app.post("/api/sessions/{session_id}/floor")
+def set_floor(session_id: str, req: FloorRequest):
+    session, orch = _get_live(session_id)
+    if req.holder == "student":
+        orch.grant_floor(session, "student")
+    else:
+        session.floor_holder = None
+    repo.save(session)
+    return {"floor_holder": session.floor_holder}
 
 
 @app.get("/api/sessions/{session_id}")
