@@ -487,6 +487,7 @@ export default function SessionView({ sessionId, onEnd, onBack }) {
 
   // ---- render ----
   if (!session) return <div className="card">Loading session...</div>;
+  if (status === 'created' && countdown === null) return <div className="card">Preparing session...</div>;
 
   if (countdown !== null) {
     return (

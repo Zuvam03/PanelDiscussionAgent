@@ -69,6 +69,15 @@ function simpleHash(str) {
 export function speak(text, voice, { rate = 1.05, pitch = 1.0, onStart, onEnd } = {}) {
   return new Promise((resolve, reject) => {
     const synth = window.speechSynthesis;
+
+    // No TTS engine available — show turns immediately without audio
+    if (!synth || synth.getVoices().length === 0) {
+      onStart?.();
+      onEnd?.();
+      resolve();
+      return;
+    }
+
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice) utterance.voice = voice;
     utterance.rate = rate;
@@ -80,7 +89,7 @@ export function speak(text, voice, { rate = 1.05, pitch = 1.0, onStart, onEnd } 
       if (e.error === 'canceled' || e.error === 'interrupted') {
         reject(new Error('interrupted'));
       } else {
-        resolve(); // swallow other errors, don't block the queue
+        resolve();
       }
     };
     synth.speak(utterance);
