@@ -195,22 +195,20 @@ class SarvamSTT(STTProvider):
         self.language_code = language_code
 
     async def transcribe(self, audio_data: bytes, content_type: str = "audio/webm") -> TranscriptionResult:
-        import base64
         import httpx
 
-        b64_audio = base64.b64encode(audio_data).decode("utf-8")
+        ext = "wav" if "wav" in content_type else "webm" if "webm" in content_type else "mp3"
         async with httpx.AsyncClient() as client:
             resp = await client.post(
                 "https://api.sarvam.ai/speech-to-text",
                 headers={
                     "API-Subscription-Key": self.api_key,
-                    "Content-Type": "application/json",
                 },
-                json={
-                    "input": b64_audio,
+                files={"file": (f"audio.{ext}", audio_data, content_type)},
+                data={
                     "model": self.model,
                     "language_code": self.language_code,
-                    "with_timestamps": False,
+                    "with_timestamps": "false",
                 },
                 timeout=30,
             )
@@ -228,20 +226,27 @@ class SarvamTTS(TTSProvider):
     name = "sarvam_tts"
 
     VOICES = [
-        "arvind", "amol", "abhilash",
-        "diya", "amartya", "meera",
-        "nila", "karun", "maitreyi",
+        "deven_en_conversation",
+        "simran_en_conversation",
+        "ashwin_en_sports",
+        "zarina_en_conversation",
+        "roopa_en_conversational",
+        "dev_en_conversational",
+        "ojas_en_social",
+        "sunny_en_social",
+        "aditi_en_stories",
     ]
 
     def __init__(self, api_key: str, model: str = "bulbul:v4-flash"):
         self.api_key = api_key
         self.model = model
 
-    async def synthesize(self, text: str, voice: str = "meera") -> SynthesisResult:
+    async def synthesize(self, text: str, voice: str = "deven_en_conversation") -> SynthesisResult:
+        import base64
         import httpx
 
         if voice not in self.VOICES:
-            voice = "meera"
+            voice = "deven_en_conversation"
         async with httpx.AsyncClient() as client:
             resp = await client.post(
                 "https://api.sarvam.ai/text-to-speech",
@@ -250,7 +255,7 @@ class SarvamTTS(TTSProvider):
                     "Content-Type": "application/json",
                 },
                 json={
-                    "input": text,
+                    "text": text,
                     "model": self.model,
                     "target_language_code": "en-IN",
                     "speaker": voice,
@@ -260,8 +265,10 @@ class SarvamTTS(TTSProvider):
             )
             resp.raise_for_status()
             data = resp.json()
-            import base64
-            audio_bytes = base64.b64decode(data["audio"])
+            audios = data.get("audios", [])
+            if not audios:
+                return SynthesisResult(audio=b"", content_type="audio/wav")
+            audio_bytes = base64.b64decode(audios[0])
             return SynthesisResult(
                 audio=audio_bytes,
                 content_type="audio/wav",

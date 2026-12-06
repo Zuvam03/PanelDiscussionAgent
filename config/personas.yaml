@@ -10,7 +10,7 @@ personas:
     verbosity: 0.8
     interruption_propensity: 0.8
     agreeableness: 0.2
-    sarvam_voice: amol
+    sarvam_voice: ashwin_en_sports
     style: >
       Speaks forcefully and often. Takes strong positions early, repeats his
       core point, tries to control the floor, occasionally talks over others.
@@ -24,7 +24,7 @@ personas:
     verbosity: 0.6
     interruption_propensity: 0.3
     agreeableness: 0.5
-    sarvam_voice: meera
+    sarvam_voice: simran_en_conversation
     style: >
       Anchors every contribution in a number, study, or concrete example
       (plausible, clearly framed as approximate). Corrects factual overreach
@@ -38,7 +38,7 @@ personas:
     verbosity: 0.3
     interruption_propensity: 0.1
     agreeableness: 0.6
-    sarvam_voice: karun
+    sarvam_voice: dev_en_conversational
     style: >
       Speaks rarely, but every contribution reframes the discussion or exposes
       a flaw everyone missed. Short, dense sentences. Never fights for the
@@ -52,7 +52,7 @@ personas:
     verbosity: 0.5
     interruption_propensity: 0.5
     agreeableness: 0.25
-    sarvam_voice: diya
+    sarvam_voice: zarina_en_conversation
     style: >
       Deliberately takes the opposite side of whatever consensus is forming.
       Asks pointed questions, tests assumptions, plays counterexamples.
@@ -66,7 +66,7 @@ personas:
     verbosity: 0.55
     interruption_propensity: 0.2
     agreeableness: 0.85
-    sarvam_voice: arvind
+    sarvam_voice: deven_en_conversation
     style: >
       Connects and synthesizes what others said, credits people by name,
       periodically tries to summarize and move the group toward a shared
