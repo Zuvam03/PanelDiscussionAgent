@@ -75,6 +75,7 @@ class Persona(BaseModel):
     interruption_propensity: float
     agreeableness: float
     style: str
+    sarvam_voice: str = ""
 
 
 class Turn(BaseModel):

@@ -185,6 +185,89 @@ class DeepgramTTS(TTSProvider):
             return SynthesisResult(audio=resp.content, content_type="audio/mp3")
 
 
+class SarvamSTT(STTProvider):
+    """Sarvam Saaras V4 — optimised for Indian English and code-mixed speech."""
+    name = "sarvam_stt"
+
+    def __init__(self, api_key: str, model: str = "saaras:v4", language_code: str = "en-IN"):
+        self.api_key = api_key
+        self.model = model
+        self.language_code = language_code
+
+    async def transcribe(self, audio_data: bytes, content_type: str = "audio/webm") -> TranscriptionResult:
+        import base64
+        import httpx
+
+        b64_audio = base64.b64encode(audio_data).decode("utf-8")
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(
+                "https://api.sarvam.ai/speech-to-text",
+                headers={
+                    "API-Subscription-Key": self.api_key,
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "input": b64_audio,
+                    "model": self.model,
+                    "language_code": self.language_code,
+                    "with_timestamps": False,
+                },
+                timeout=30,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return TranscriptionResult(
+                text=data.get("transcript", ""),
+                language=data.get("language_code", self.language_code),
+                confidence=data.get("confidence", 1.0),
+            )
+
+
+class SarvamTTS(TTSProvider):
+    """Sarvam Bulbul V4 Flash — natural Indian English voices with low latency."""
+    name = "sarvam_tts"
+
+    VOICES = [
+        "arvind", "amol", "abhilash",
+        "diya", "amartya", "meera",
+        "nila", "karun", "maitreyi",
+    ]
+
+    def __init__(self, api_key: str, model: str = "bulbul:v4-flash"):
+        self.api_key = api_key
+        self.model = model
+
+    async def synthesize(self, text: str, voice: str = "meera") -> SynthesisResult:
+        import httpx
+
+        if voice not in self.VOICES:
+            voice = "meera"
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(
+                "https://api.sarvam.ai/text-to-speech",
+                headers={
+                    "API-Subscription-Key": self.api_key,
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "input": text,
+                    "model": self.model,
+                    "target_language_code": "en-IN",
+                    "speaker": voice,
+                    "enable_preprocessing": True,
+                },
+                timeout=30,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            import base64
+            audio_bytes = base64.b64decode(data["audio"])
+            return SynthesisResult(
+                audio=audio_bytes,
+                content_type="audio/wav",
+            )
+
+
 # ---- Factory ----
 
 def get_stt_provider() -> Optional[STTProvider]:
@@ -194,6 +277,9 @@ def get_stt_provider() -> Optional[STTProvider]:
     if provider == "browser":
         return None
 
+    if provider == "sarvam":
+        key = env("SARVAM_API_KEY")
+        return SarvamSTT(key, model=env("SARVAM_STT_MODEL", "saaras:v4")) if key else None
     if provider == "whisper":
         key = env("OPENAI_API_KEY")
         return WhisperSTT(key) if key else None
@@ -213,6 +299,9 @@ def get_tts_provider() -> Optional[TTSProvider]:
     if provider == "browser":
         return None
 
+    if provider == "sarvam":
+        key = env("SARVAM_API_KEY")
+        return SarvamTTS(key, model=env("SARVAM_TTS_MODEL", "bulbul:v4-flash")) if key else None
     if provider == "openai_tts":
         key = env("OPENAI_API_KEY")
         return OpenAITTS(key) if key else None

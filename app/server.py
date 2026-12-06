@@ -359,9 +359,14 @@ def get_voice_config():
     """Tell the frontend which voice providers are active."""
     stt = get_stt_provider()
     tts = get_tts_provider()
+    personas = load_personas()
+    voice_map = {}
+    if tts and tts.name == "sarvam_tts":
+        voice_map = {name: p.sarvam_voice for name, p in personas.items() if p.sarvam_voice}
     return {
         "stt": stt.name if stt else "browser",
         "tts": tts.name if tts else "browser",
+        "voice_map": voice_map,
     }
 
 
