@@ -279,7 +279,7 @@ class SarvamTTS(TTSProvider):
 
 def get_stt_provider() -> Optional[STTProvider]:
     """Get configured STT provider, or None for browser-side fallback."""
-    from ..config import env
+    from ..settings import runtime_env as env
     provider = env("STT_PROVIDER", "browser")
     if provider == "browser":
         return None
@@ -301,7 +301,7 @@ def get_stt_provider() -> Optional[STTProvider]:
 
 def get_tts_provider() -> Optional[TTSProvider]:
     """Get configured TTS provider, or None for browser-side fallback."""
-    from ..config import env
+    from ..settings import runtime_env as env
     provider = env("TTS_PROVIDER", "browser")
     if provider == "browser":
         return None

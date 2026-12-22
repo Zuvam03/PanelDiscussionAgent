@@ -6,6 +6,7 @@ import SessionView from './views/SessionView';
 import ReportView from './views/ReportView';
 import HistoryView from './views/HistoryView';
 import JudgeView from './views/JudgeView';
+import SettingsView from './views/SettingsView';
 
 export default function App() {
   const [view, setView] = useState('modes');
@@ -42,6 +43,10 @@ export default function App() {
     setView('judge');
   }
 
+  function goSettings() {
+    setView('settings');
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -58,6 +63,12 @@ export default function App() {
             onClick={goHistory}
           >
             History
+          </button>
+          <button
+            className={`btn btn-nav ${view === 'settings' ? 'active' : ''}`}
+            onClick={goSettings}
+          >
+            Settings
           </button>
         </nav>
       </header>
@@ -81,6 +92,9 @@ export default function App() {
         )}
         {view === 'judge' && (
           <JudgeView sessionId={sessionId} onBack={() => goReport(sessionId)} />
+        )}
+        {view === 'settings' && (
+          <SettingsView onBack={goModes} />
         )}
       </main>
     </div>

@@ -41,6 +41,7 @@ from .models import (
 from .orchestrator.engine import Orchestrator
 from .providers.factory import get_analysis_provider, get_live_provider
 from .providers.voice import get_stt_provider, get_tts_provider
+from .settings import ProviderSettings, load_settings, save_settings
 from .storage.db import SessionRepository
 
 app = FastAPI(title="PanelPrep", version="0.2.0")
@@ -352,6 +353,134 @@ def delete_session(session_id: str):
     if not repo.delete(session_id):
         raise HTTPException(404, "session not found")
     return {"deleted": True}
+
+
+# ---------------------------------------------------------------- settings
+
+PROVIDER_OPTIONS = {
+    "llm": [
+        {"id": "auto", "label": "Auto-detect", "description": "Uses first available key"},
+        {"id": "anthropic", "label": "Anthropic (Claude)", "key_field": "anthropic_api_key",
+         "model_field": "anthropic_model", "default_model": "claude-haiku-4-5-20251001",
+         "signup_url": "https://console.anthropic.com"},
+        {"id": "gemini", "label": "Google Gemini", "key_field": "gemini_api_key",
+         "model_field": "gemini_model", "default_model": "gemini-2.0-flash",
+         "signup_url": "https://aistudio.google.com/apikey"},
+        {"id": "groq", "label": "Groq (Llama)", "key_field": "groq_api_key",
+         "model_field": "groq_model", "default_model": "llama-3.3-70b-versatile",
+         "signup_url": "https://console.groq.com"},
+    ],
+    "stt": [
+        {"id": "browser", "label": "Browser (free)", "description": "Uses Web Speech API"},
+        {"id": "sarvam", "label": "Sarvam (Indian English)", "key_field": "sarvam_api_key",
+         "signup_url": "https://console.sarvam.ai"},
+        {"id": "whisper", "label": "OpenAI Whisper", "key_field": "openai_api_key",
+         "signup_url": "https://platform.openai.com/api-keys"},
+        {"id": "groq_whisper", "label": "Groq Whisper (fast)", "key_field": "groq_api_key",
+         "signup_url": "https://console.groq.com"},
+        {"id": "deepgram", "label": "Deepgram Nova-2", "key_field": "deepgram_api_key",
+         "signup_url": "https://console.deepgram.com"},
+    ],
+    "tts": [
+        {"id": "browser", "label": "Browser (free)", "description": "Uses Web Speech Synthesis"},
+        {"id": "sarvam", "label": "Sarvam (Indian English)", "key_field": "sarvam_api_key",
+         "signup_url": "https://console.sarvam.ai"},
+        {"id": "openai_tts", "label": "OpenAI TTS", "key_field": "openai_api_key",
+         "signup_url": "https://platform.openai.com/api-keys"},
+        {"id": "deepgram_tts", "label": "Deepgram Aura", "key_field": "deepgram_api_key",
+         "signup_url": "https://console.deepgram.com"},
+    ],
+}
+
+
+def _mask_key(key: str) -> str:
+    if not key or len(key) < 8:
+        return ""
+    return key[:4] + "..." + key[-4:]
+
+
+@app.get("/api/settings")
+def get_settings():
+    s = load_settings()
+    return {
+        "providers": PROVIDER_OPTIONS,
+        "current": {
+            "llm_provider": s.llm_provider or "auto",
+            "stt_provider": s.stt_provider or "browser",
+            "tts_provider": s.tts_provider or "browser",
+            "anthropic_model": s.anthropic_model,
+            "gemini_model": s.gemini_model,
+            "groq_model": s.groq_model,
+            "sarvam_stt_model": s.sarvam_stt_model,
+            "sarvam_tts_model": s.sarvam_tts_model,
+        },
+        "keys": {
+            "anthropic_api_key": _mask_key(s.anthropic_api_key),
+            "gemini_api_key": _mask_key(s.gemini_api_key),
+            "groq_api_key": _mask_key(s.groq_api_key),
+            "openai_api_key": _mask_key(s.openai_api_key),
+            "deepgram_api_key": _mask_key(s.deepgram_api_key),
+            "sarvam_api_key": _mask_key(s.sarvam_api_key),
+        },
+    }
+
+
+class UpdateSettingsRequest(BaseModel):
+    llm_provider: Optional[str] = None
+    stt_provider: Optional[str] = None
+    tts_provider: Optional[str] = None
+    anthropic_api_key: Optional[str] = None
+    anthropic_model: Optional[str] = None
+    gemini_api_key: Optional[str] = None
+    gemini_model: Optional[str] = None
+    groq_api_key: Optional[str] = None
+    groq_model: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    deepgram_api_key: Optional[str] = None
+    sarvam_api_key: Optional[str] = None
+    sarvam_stt_model: Optional[str] = None
+    sarvam_tts_model: Optional[str] = None
+
+
+@app.post("/api/settings")
+def update_settings(req: UpdateSettingsRequest):
+    s = load_settings()
+    for field, val in req.model_dump(exclude_none=True).items():
+        setattr(s, field, val.strip() if isinstance(val, str) else val)
+    save_settings(s)
+    return {"status": "saved"}
+
+
+@app.post("/api/settings/test")
+async def test_provider(request: Request):
+    """Quick connectivity test for a provider."""
+    body = await request.json()
+    kind = body.get("kind", "")
+    provider_id = body.get("provider", "")
+
+    try:
+        if kind == "llm":
+            p = get_live_provider()
+            if p.name == "mock":
+                return {"ok": False, "error": "No LLM API key configured"}
+            return {"ok": True, "provider": p.name}
+
+        elif kind == "stt":
+            stt = get_stt_provider()
+            if not stt:
+                return {"ok": False, "error": "STT set to browser (no server test needed)"}
+            return {"ok": True, "provider": stt.name}
+
+        elif kind == "tts":
+            tts = get_tts_provider()
+            if not tts:
+                return {"ok": False, "error": "TTS set to browser (no server test needed)"}
+            result = await tts.synthesize("Hello", "default")
+            return {"ok": len(result.audio) > 0, "provider": tts.name, "bytes": len(result.audio)}
+        else:
+            return {"ok": False, "error": f"Unknown kind: {kind}"}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 
 @app.get("/api/voice/config")

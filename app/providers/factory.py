@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..config import env
+from ..settings import runtime_env as env
 from .base import LLMProvider
 from .http_llm import AnthropicProvider, GeminiProvider, GroqProvider
 from .mock_llm import MockLLMProvider

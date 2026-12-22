@@ -2486,3 +2486,50 @@ select:focus, input:focus, textarea:focus {
   .mode-grid { grid-template-columns: 1fr; }
   .ranking-name { width: 70px; font-size: 0.8rem; }
 }
+
+/* ---- Settings ---- */
+.settings-section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--surface2);
+}
+.settings-section h3 {
+  font-size: 1rem;
+  margin-bottom: 12px;
+  color: var(--accent);
+}
+.settings-hint {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+.settings-hint a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.settings-hint a:hover { text-decoration: underline; }
+.settings-masked {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-weight: normal;
+  margin-left: 8px;
+  font-family: monospace;
+}
+.settings-test-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.settings-test-result {
+  font-size: 0.8rem;
+}
+.settings-test-result.ok {
+  color: var(--green);
+}
+.settings-test-result.fail {
+  color: var(--red);
+}

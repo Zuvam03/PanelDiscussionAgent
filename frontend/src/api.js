@@ -50,4 +50,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ holder }),
     }),
+  getSettings: () => request('/settings'),
+  updateSettings: (data) =>
+    request('/settings', { method: 'POST', body: JSON.stringify(data) }),
+  testProvider: (kind, provider) =>
+    request('/settings/test', {
+      method: 'POST',
+      body: JSON.stringify({ kind, provider }),
+    }),
 };
