@@ -1557,12 +1557,11 @@ select:focus, input:focus, textarea:focus {
 }
 
 /* ============================================================
-   Cricket-Style Event Timeline (Report)
+   Influence / Momentum Timeline (Report)
    ============================================================ */
 
-.event-timeline {
-  overflow-x: auto;
-  padding-bottom: 8px;
+.influence-timeline {
+  margin-top: 8px;
 }
 
 .timeline-legend {
@@ -1591,126 +1590,62 @@ select:focus, input:focus, textarea:focus {
   flex-shrink: 0;
 }
 
-.timeline-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: fit-content;
+.influence-chart-wrap {
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 14px;
 }
 
-.timeline-header-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 4px;
+.influence-svg {
+  width: 100%;
+  min-width: 500px;
+  height: auto;
+  display: block;
 }
 
-.timeline-turn-num {
-  width: 36px;
-  flex-shrink: 0;
-  text-align: center;
-  font-size: 0.58rem;
-  font-weight: 700;
-  color: var(--text-dim);
-  font-family: var(--mono);
-}
-
-.timeline-lane {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.timeline-lane-label {
-  width: 86px;
-  flex-shrink: 0;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text-dim);
-  text-align: right;
-  padding-right: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.timeline-lane.is-you .timeline-lane-label {
-  color: var(--accent);
-}
-
-.timeline-cell {
-  width: 36px;
-  height: 40px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  position: relative;
-  border-radius: 4px;
-  transition: background 0.15s;
-}
-
-.timeline-cell:hover {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.timeline-cell.active {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.timeline-cell.is-you.active {
-  background: rgba(124, 107, 255, 0.08);
-}
-
-.timeline-bar {
-  width: 18px;
-  min-height: 4px;
-  border-radius: 3px 3px 0 0;
-  transition: height 0.3s ease;
-}
-
-.timeline-move-icon {
-  position: absolute;
-  top: 1px;
-  font-size: 0.6rem;
-  line-height: 1;
-  opacity: 0.8;
-}
-
-/* Timeline events row (key events beneath the grid) */
-.timeline-events-row {
+.influence-insights {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  gap: 8px;
 }
 
-.timeline-event-badge {
+.influence-insight-chip {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 16px;
-  font-size: 0.65rem;
-  font-weight: 600;
+  gap: 8px;
+  padding: 8px 14px;
   background: var(--surface2);
   border: 1px solid var(--border);
-  color: var(--text-dim);
-  transition: all 0.15s;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  transition: border-color 0.2s;
 }
 
-.timeline-event-badge:hover {
+.influence-insight-chip.is-you {
   border-color: var(--accent);
-  color: var(--text);
+  background: rgba(124, 107, 255, 0.06);
 }
 
-.event-badge-label {
-  font-family: var(--mono);
-  font-size: 0.6rem;
+.influence-insight-chip:hover {
+  border-color: var(--border-glow);
+}
+
+.insight-name {
+  font-weight: 700;
+  color: var(--text);
+  min-width: 50px;
+}
+
+.insight-peak {
   color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 0.65rem;
+}
+
+.insight-final {
+  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 0.65rem;
 }
 
 /* ============================================================

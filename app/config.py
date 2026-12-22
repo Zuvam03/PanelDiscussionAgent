@@ -33,7 +33,7 @@ class ModeDefaults(BaseModel):
     duration_minutes: float = 8
     thinking_seconds: int = 45
     wrap_up_fraction: float = 0.85
-    word_quota: int = 250
+    time_quota_seconds: int = 0
 
 
 class ModeConfig(BaseModel):

@@ -46,11 +46,14 @@ repo = SessionRepository()
 _live: dict[str, tuple[Session, Orchestrator]] = {}
 
 
+WORDS_PER_SECOND = 2.5
+
 def _quota_info(session: Session) -> dict:
-    used: dict[str, int] = {}
+    used: dict[str, float] = {}
     for t in session.turns:
-        used[t.speaker] = used.get(t.speaker, 0) + len(t.text.split())
-    return {"limit": session.word_quota, "used": used}
+        words = len(t.text.split())
+        used[t.speaker] = used.get(t.speaker, 0) + words / WORDS_PER_SECOND
+    return {"limit_seconds": session.time_quota_seconds, "used_seconds": used}
 
 
 def _get_live(session_id: str) -> tuple[Session, Orchestrator]:
@@ -105,6 +108,11 @@ def create_session(req: CreateSessionRequest):
     duration = req.duration_minutes or mode.defaults.duration_minutes
 
     provider = get_live_provider()
+    tq = mode.defaults.time_quota_seconds
+    if tq <= 0:
+        num_speakers = len(chosen) + 1
+        tq = int(duration * 60 / num_speakers * 1.15)
+
     session = Session(
         mode=req.mode,
         topic=topic,
@@ -112,7 +120,7 @@ def create_session(req: CreateSessionRequest):
         duration_minutes=duration,
         thinking_seconds=mode.defaults.thinking_seconds,
         llm_provider=provider.name,
-        word_quota=mode.defaults.word_quota,
+        time_quota_seconds=tq,
     )
     repo.save(session)
     return session.model_dump()

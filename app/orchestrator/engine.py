@@ -58,11 +58,16 @@ class Orchestrator:
 
     # ----------------------------------------------------------- quota helpers
 
-    def _words_used(self, session: Session, speaker: str) -> int:
-        return sum(len(t.text.split()) for t in session.turns if t.speaker == speaker)
+    WORDS_PER_SECOND = 2.5
+
+    def _time_used(self, session: Session, speaker: str) -> float:
+        words = sum(len(t.text.split()) for t in session.turns if t.speaker == speaker)
+        return words / self.WORDS_PER_SECOND
 
     def _has_quota(self, session: Session, speaker: str) -> bool:
-        return self._words_used(session, speaker) < session.word_quota
+        if session.time_quota_seconds <= 0:
+            return True
+        return self._time_used(session, speaker) < session.time_quota_seconds
 
     # ------------------------------------------------------- student message
 

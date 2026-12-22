@@ -8,9 +8,15 @@ import {
   VOICE_PARAMS,
 } from '../audio/voiceManager';
 
-function QuotaBar({ used, limit, color }) {
-  const pct = Math.min((used / limit) * 100, 100);
-  const remaining = Math.max(limit - used, 0);
+function fmtTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.round(s % 60);
+  return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function QuotaBar({ usedSec, limitSec, color }) {
+  const pct = Math.min((usedSec / limitSec) * 100, 100);
+  const remaining = Math.max(limitSec - usedSec, 0);
   const exhausted = remaining <= 0;
   return (
     <div className="quota-bar-wrap">
@@ -21,7 +27,7 @@ function QuotaBar({ used, limit, color }) {
         }} />
       </div>
       <span className={`quota-label ${exhausted ? 'exhausted' : ''}`}>
-        {exhausted ? 'Done' : `${remaining}w left`}
+        {exhausted ? 'Done' : fmtTime(remaining)}
       </span>
     </div>
   );
@@ -451,7 +457,7 @@ export default function SessionView({ sessionId, onEnd, onBack }) {
           <div className="participant-avatar" style={{ borderColor: 'var(--accent)' }}>You</div>
           <div className="participant-name">You</div>
           {quota && (
-            <QuotaBar used={quota.used.student || 0} limit={quota.limit} color="var(--accent)" />
+            <QuotaBar usedSec={quota.used_seconds?.student || 0} limitSec={quota.limit_seconds} color="var(--accent)" />
           )}
         </div>
         {session.persona_names.map((name) => {
@@ -463,7 +469,7 @@ export default function SessionView({ sessionId, onEnd, onBack }) {
               <div className="participant-name">{name}</div>
               {p && <div className="participant-archetype">{p.archetype.replace(/_/g, ' ')}</div>}
               {quota && (
-                <QuotaBar used={quota.used[name] || 0} limit={quota.limit} color={color} />
+                <QuotaBar usedSec={quota.used_seconds?.[name] || 0} limitSec={quota.limit_seconds} color={color} />
               )}
             </div>
           );
@@ -472,14 +478,14 @@ export default function SessionView({ sessionId, onEnd, onBack }) {
 
       {/* Mic control area */}
       {isLive && micAllowed && (() => {
-        const studentUsed = quota?.used?.student || 0;
-        const studentLeft = quota ? quota.limit - studentUsed : 999;
-        const studentExhausted = studentLeft <= 0;
+        const studentUsedSec = quota?.used_seconds?.student || 0;
+        const studentLeftSec = quota ? quota.limit_seconds - studentUsedSec : 999;
+        const studentExhausted = studentLeftSec <= 0;
         return (
           <div className="mic-control">
             {studentExhausted ? (
               <div className="mic-exhausted">
-                Your word quota is used up — listen and observe
+                Your time is up — listen and observe
               </div>
             ) : agentsTalking ? (
               <button className="interrupt-btn" onClick={handleInterrupt}>
@@ -491,7 +497,7 @@ export default function SessionView({ sessionId, onEnd, onBack }) {
               <div className="mic-live">
                 <span className="mic-live-dot" />
                 <span>Listening — speak now</span>
-                {studentLeft < 60 && <span className="quota-warn">{studentLeft}w left</span>}
+                {studentLeftSec < 30 && <span className="quota-warn">{fmtTime(studentLeftSec)} left</span>}
               </div>
             ) : (
               <div className="mic-starting">Mic starting...</div>

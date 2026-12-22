@@ -69,7 +69,62 @@ function StatCard({ label, value, sub, color }) {
   );
 }
 
-function EventTimeline({ turns, personaNames }) {
+function computeInfluence(turns, pointEvals) {
+  if (!turns || turns.length === 0) return { series: {}, maxVal: 0 };
+
+  const speakers = [...new Set(turns.map(t => t.speaker))];
+  const evalMap = {};
+  (pointEvals || []).forEach(pe => { evalMap[pe.turn_seq] = pe; });
+
+  const series = {};
+  speakers.forEach(s => { series[s] = [0]; });
+
+  const BOOST = { strong: 28, moderate: 18, weak: 10 };
+  const MOVE_BOOST = { disagree: 5, build: 4, interrupt: 6, question: 3, redirect: 4, summary: 2 };
+  const DECAY_NORMAL = 0.82;
+  const DECAY_COUNTERED = 0.55;
+
+  for (let i = 0; i < turns.length; i++) {
+    const t = turns[i];
+    const pe = evalMap[t.seq ?? i];
+    const prevTurn = i > 0 ? turns[i - 1] : null;
+
+    speakers.forEach(s => {
+      const prev = series[s][series[s].length - 1];
+
+      if (t.speaker === s) {
+        // Speaker made a point — influence rises
+        let boost = pe ? (BOOST[pe.strength] || 18) : 16;
+        boost += MOVE_BOOST[t.move] || 0;
+        // Building on someone else amplifies both
+        if (t.move === 'build' && t.target && series[t.target]) {
+          const targetPrev = series[t.target][series[t.target].length - 1];
+          series[t.target][series[t.target].length - 1] = targetPrev + 3;
+        }
+        series[s].push(Math.min(prev + boost, 100));
+      } else {
+        // Not speaking — influence decays
+        let decay = DECAY_NORMAL;
+        // If someone just disagreed with you and you didn't counter
+        if (prevTurn && prevTurn.move === 'disagree' && prevTurn.target === s) {
+          const didCounter = t.speaker === s;
+          if (!didCounter) decay = DECAY_COUNTERED;
+        }
+        // Strong recent points decay slower
+        if (prev > 60) decay = Math.max(decay, 0.88);
+        series[s].push(Math.max(prev * decay, 0));
+      }
+    });
+  }
+
+  let maxVal = 0;
+  Object.values(series).forEach(arr => {
+    arr.forEach(v => { if (v > maxVal) maxVal = v; });
+  });
+  return { series, maxVal: Math.max(maxVal, 1) };
+}
+
+function InfluenceTimeline({ turns, personaNames, pointEvals }) {
   if (!turns || turns.length === 0) return null;
 
   const speakers = ['student', ...personaNames];
@@ -77,11 +132,34 @@ function EventTimeline({ turns, personaNames }) {
   colorMap['student'] = AGENT_COLORS[0];
   personaNames.forEach((n, i) => { colorMap[n] = AGENT_COLORS[(i + 1) % AGENT_COLORS.length]; });
 
-  const maxWords = Math.max(...turns.map(t => t.text?.split(' ').length || 0), 1);
+  const { series, maxVal } = computeInfluence(turns, pointEvals);
+
+  const W = 700, H = 260, PAD_L = 10, PAD_R = 10, PAD_T = 15, PAD_B = 30;
+  const plotW = W - PAD_L - PAD_R;
+  const plotH = H - PAD_T - PAD_B;
+
+  function toX(i) { return PAD_L + (i / turns.length) * plotW; }
+  function toY(v) { return PAD_T + plotH - (v / maxVal) * plotH; }
+
+  function buildPath(data) {
+    if (data.length < 2) return '';
+    return data.map((v, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+  }
+
+  // Find key events to annotate
+  const annotations = [];
+  turns.forEach((t, i) => {
+    if (t.move && t.move !== 'new_point' && t.move !== 'open') {
+      const moveInfo = MOVE_ICONS[t.move];
+      if (moveInfo) {
+        const val = series[t.speaker]?.[i + 1] ?? 0;
+        annotations.push({ x: toX(i + 1), y: toY(val), icon: moveInfo.icon, speaker: t.speaker, move: t.move });
+      }
+    }
+  });
 
   return (
-    <div className="event-timeline">
-      {/* Legend */}
+    <div className="influence-timeline">
       <div className="timeline-legend">
         {speakers.map(s => (
           <div key={s} className="legend-item">
@@ -91,59 +169,78 @@ function EventTimeline({ turns, personaNames }) {
         ))}
       </div>
 
-      {/* Lane headers */}
-      <div className="timeline-grid" style={{ gridTemplateRows: `auto repeat(${speakers.length}, 1fr)` }}>
-        {/* Turn number header row */}
-        <div className="timeline-header-row">
-          <div className="timeline-lane-label" />
-          {turns.map((t, i) => (
-            <div key={i} className="timeline-turn-num">{i + 1}</div>
+      <div className="influence-chart-wrap">
+        <svg viewBox={`0 0 ${W} ${H}`} className="influence-svg">
+          {/* Grid lines */}
+          {[0, 25, 50, 75, 100].map(pct => {
+            const y = toY((pct / 100) * maxVal);
+            return (
+              <g key={pct}>
+                <line x1={PAD_L} y1={y} x2={W - PAD_R} y2={y} stroke="var(--border)" strokeWidth="0.5" strokeDasharray={pct === 0 ? 'none' : '3,3'} />
+                {pct > 0 && <text x={PAD_L - 2} y={y + 3} fill="var(--text-dim)" fontSize="8" textAnchor="end">{pct}</text>}
+              </g>
+            );
+          })}
+
+          {/* Turn markers on x-axis */}
+          {turns.map((_, i) => {
+            const x = toX(i + 1);
+            return (
+              <g key={i}>
+                <line x1={x} y1={PAD_T} x2={x} y2={H - PAD_B} stroke="var(--border)" strokeWidth="0.3" />
+                <text x={x} y={H - PAD_B + 14} fill="var(--text-dim)" fontSize="8" textAnchor="middle">{i + 1}</text>
+              </g>
+            );
+          })}
+
+          {/* Influence lines — student drawn last (on top) */}
+          {[...speakers].reverse().map(s => {
+            const data = series[s];
+            if (!data) return null;
+            const isStudent = s === 'student';
+            return (
+              <g key={s}>
+                {/* Glow for student */}
+                {isStudent && (
+                  <path d={buildPath(data)} fill="none" stroke={colorMap[s]}
+                    strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
+                    opacity="0.15" />
+                )}
+                <path d={buildPath(data)} fill="none" stroke={colorMap[s]}
+                  strokeWidth={isStudent ? 2.5 : 1.5} strokeLinecap="round" strokeLinejoin="round"
+                  opacity={isStudent ? 1 : 0.65} />
+                {/* Dots at each turn */}
+                {data.map((v, i) => (
+                  i > 0 && <circle key={i} cx={toX(i)} cy={toY(v)} r={isStudent ? 3 : 2}
+                    fill={colorMap[s]} opacity={isStudent ? 1 : 0.6} />
+                ))}
+              </g>
+            );
+          })}
+
+          {/* Event annotations */}
+          {annotations.slice(0, 12).map((a, i) => (
+            <text key={i} x={a.x} y={a.y - 8} fill={colorMap[a.speaker]}
+              fontSize="9" textAnchor="middle" opacity="0.9">{a.icon}</text>
           ))}
-        </div>
-
-        {/* One lane per speaker */}
-        {speakers.map(speaker => (
-          <div key={speaker} className="timeline-lane">
-            <div className="timeline-lane-label" style={{ color: colorMap[speaker] }}>
-              {speaker === 'student' ? 'You' : speaker}
-            </div>
-            {turns.map((t, i) => {
-              if (t.speaker !== speaker) {
-                return <div key={i} className="timeline-cell empty" />;
-              }
-              const words = t.text?.split(' ').length || 0;
-              const barH = Math.max((words / maxWords) * 100, 15);
-              const moveInfo = MOVE_ICONS[t.move] || MOVE_ICONS.new_point;
-              const isStudent = speaker === 'student';
-
-              return (
-                <div key={i} className={`timeline-cell active ${isStudent ? 'is-you' : ''}`}
-                  title={`${speaker === 'student' ? 'You' : speaker}: ${t.text?.substring(0, 80)}...`}>
-                  <div className="timeline-bar" style={{
-                    height: `${barH}%`,
-                    background: colorMap[speaker],
-                    opacity: isStudent ? 1 : 0.6,
-                  }} />
-                  <span className="timeline-move-icon">{moveInfo.icon}</span>
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        </svg>
       </div>
 
-      {/* Key events overlay */}
-      <div className="timeline-events-row">
-        {turns.map((t, i) => {
-          const moveInfo = MOVE_ICONS[t.move] || null;
-          if (!moveInfo || t.move === 'new_point') return null;
+      {/* Insight summary */}
+      <div className="influence-insights">
+        {speakers.map(s => {
+          const data = series[s] || [];
+          const peak = Math.max(...data);
+          const peakTurn = data.indexOf(peak);
+          const final = data[data.length - 1] || 0;
           return (
-            <div key={i} className="timeline-event-badge" style={{
-              left: `${(i / turns.length) * 100}%`,
-              borderColor: colorMap[t.speaker],
-            }}>
-              <span>{moveInfo.icon}</span>
-              <span className="event-badge-label">{t.speaker === 'student' ? 'You' : t.speaker}: {moveInfo.label}</span>
+            <div key={s} className={`influence-insight-chip ${s === 'student' ? 'is-you' : ''}`}>
+              <span className="legend-dot" style={{ background: colorMap[s] }} />
+              <span className="insight-name">{s === 'student' ? 'You' : s}</span>
+              <span className="insight-peak">Peak {peak.toFixed(0)} @ T{peakTurn}</span>
+              <span className="insight-final" style={{ color: final > 40 ? 'var(--green)' : final > 20 ? 'var(--orange)' : 'var(--red)' }}>
+                End: {final.toFixed(0)}
+              </span>
             </div>
           );
         })}
@@ -395,12 +492,14 @@ export default function ReportView({ sessionId, onBack }) {
       {activeTab === 'timeline' && (
         <div className="tab-panel">
           <section className="report-section">
-            <div className="section-badge">Match Flow</div>
-            <h3 className="section-title">Discussion Timeline</h3>
+            <div className="section-badge">Influence</div>
+            <h3 className="section-title">Momentum & Influence</h3>
             <p className="section-subtitle">
-              Each bar = one turn. Height = word count. Track who spoke when and how the discussion flowed.
+              Each speaker's influence rises when they make points and decays when silent.
+              Strong points linger; weak points that get countered drop fast.
             </p>
-            <EventTimeline turns={session.turns} personaNames={session.persona_names} />
+            <InfluenceTimeline turns={session.turns} personaNames={session.persona_names}
+              pointEvals={coaching?.point_evaluations} />
           </section>
 
           {coaching?.key_moments?.length > 0 && (
